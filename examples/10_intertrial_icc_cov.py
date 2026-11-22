@@ -4,6 +4,9 @@ import pandas as pd
 import numpy as np
 import sys,os
 import pingouin as pg
+from matplotlib import pyplot as plt
+from letsgo import plot_configuration_manuscript as pcfg
+pcfg.setup()
 
 """This script gets all of the available parameters (aggregated dependent
 variables) from a set of recordings (everything located below cfg.data_root),
@@ -50,6 +53,9 @@ sessions = df['session'].unique()
 
 # iterate through all subject/session/condition/task combinations
 # to see which ones have a minimum of 2 trials
+boxplot_folder = os.path.join(cfg.figure_folder,'icc_box_plots')
+os.makedirs(boxplot_folder,exist_ok=True)
+
 for task in tasks:
     for condition in conditions:
         # calculate ICCs separately for each task-condition combination
@@ -71,24 +77,44 @@ for task in tasks:
         icc_df = icc_df[icc_df['n_trials']>=2]
         min_trials = np.min(icc_df['n_trials'])
         icc_df = icc_df[icc_df['trial']<min_trials]
+
+        patient_code = list(icc_df['patient_code'])
+        patient_abbreviation = [k.replace('NeuroSleep','NS').replace('_','') for k in patient_code]
+        icc_df['patient_abbreviation'] = patient_abbreviation
+        
         for param in params:
-            
             try:
-                icc_results_all = pg.intraclass_corr(data=icc_df,
-                                                 targets='patient_code',
-                                                 raters='trial',
-                                                 ratings=param)
+                icc_results_intertrial = pg.intraclass_corr(data=icc_df,
+                                                       targets='patient_code',
+                                                       raters='trial',
+                                                       ratings=param)
+            
+                icc_results_intersession = pg.intraclass_corr(data=icc_df,
+                                                              targets='patient_code',
+                                                              raters='session',
+                                                              ratings=param)
             
                 # see comment in https://github.com/raphaelvallat/pingouin/issues/485 suggesting
                 # that ICC2 (what we want for reliability testing) is called 'ICC(A,1)'
-                icc2 = icc_results_all[icc_results_all['Type']=='ICC(A,1)']
-                result = float(icc2['ICC'].iloc[0])
+                icc2_intertrial = icc_results_intertrial[icc_results_intertrial['Type']=='ICC(A,1)']
+                icc2_intersession = icc_results_intersession[icc_results_intersession['Type']=='ICC(A,1)']
+                result_intertrial = float(icc2_intertrial['ICC'].iloc[0])
+                result_intersession = float(icc2_intersession['ICC'].iloc[0])
             except (ValueError,AssertionError) as e:
-                print(e)
-                result = 'error'
-                
+                result_intertrial = e
+                result_intersession = e
+                continue
 
-            print(param,min_trials,result)
+            patient_codes = icc_df['patient_code'].unique()
+            sessions = icc_df['session'].unique()
+            plt.cla()
+            icc_df.boxplot(column=param, by=['patient_abbreviation', 'session'], rot=90)
+            plt.tight_layout()
+            plt.suptitle('intertrial %0.2f, intersession %0.2f'%(result_intertrial,
+                                                                 result_intersession))
+            
+            plt.savefig(os.path.join(boxplot_folder,'%s.png'%param))
+            print(param,min_trials,result_intertrial,result_intersession)
 
 
     
