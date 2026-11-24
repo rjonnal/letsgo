@@ -125,7 +125,7 @@ for task in tasks:
 
             patient_codes = icc_df_all_trials['patient_code'].unique()
             sessions = icc_df_all_trials['session'].unique()
-            param_tag = '_'.join(param.replace('(','').replace(')','').replace(',','').replace("'","").replace('//','_per_').split())
+            param_tag = '_'.join(param.replace('(','').replace(')','').replace(',','').replace("'","").replace('/','_per_').split())
             
             ax.clear()
             icc_df_all_trials.boxplot(column=param, by=['patient_abbreviation', 'session'], rot=90, ax=ax)
