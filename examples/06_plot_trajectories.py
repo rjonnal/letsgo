@@ -28,8 +28,8 @@ pcfg.setup()
 # │   │   ├── 2026-07-09_13-14-14_saccade_non_aggregated.csv
 
 data_root = cfg.data_root
-figure_folder = cfg.figure_folder
-os.makedirs(figure_folder,exist_ok=True)
+output_folder = os.path.join(cfg.figure_folder,'trajectory_plots')
+os.makedirs(output_folder,exist_ok=True)
 
 datasets = lg.get_all_datasets(data_root)
 
@@ -64,7 +64,8 @@ for ds in datasets:
 
     plt.cla()
     colors = {'excluded':'w','saccade':'tab:red','drift':'tab:blue','glissade':'tab:green','blink':'w'}
-    
+
+    used_events = []
     for e,es,ee in zip(events,event_starts,event_ends):
         if e in ['excluded','blink']:
             continue
@@ -72,14 +73,27 @@ for ds in datasets:
         x = np.array(subdf['kf_positions_x_deg'])
         y = np.array(subdf['kf_positions_y_deg'])
         color = colors[e]
-        plt.plot(x,y,color=color,linestyle='-')
+        if not e in used_events:
+            plt.plot(x,y,color=color,linestyle='-',label=e)
+            used_events.append(e)
+        else:
+            plt.plot(x,y,color=color,linestyle='-')
+            
+        
     plt.xlim((-dmax,dmax))
     plt.ylim((-dmax,dmax))
     plt.xlabel('x (deg)')
     plt.ylabel('y (deg)')
     plt.axis('equal')
     plt.title('%s\n%s %s %s'%(ds.task,ds.condition,ds.patient_code,ds.timestamp))
-    outfn = os.path.join(figure_folder,
+
+    handles, labels = plt.gca().get_legend_handles_labels()
+    sorted_pairs = sorted(zip(handles, labels), key=lambda x: x[1])
+    handles, labels = zip(*sorted_pairs)
+
+    plt.gca().legend(handles, labels)
+    
+    outfn = os.path.join(output_folder,
                          '%s_%s_%s_%s.png'%(ds.task,ds.condition,ds.patient_code,ds.timestamp))
     plt.savefig(outfn,dpi=100)
-    plt.pause(1)
+    #plt.pause(0.001)
