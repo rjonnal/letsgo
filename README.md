@@ -25,7 +25,8 @@ Note: I use the word 'terminal' in the ordinary way for Linux and Mac users, but
 8. Download and unzip some example data.
 9. Open one of the scripts in `letsgo/examples` using your text editor, and edit it to point it to the example data.
 10. Navigate to the examples folder in the terminal, e.g. `cd c:\code\letsgo\examples` or `cd ~/code/letsgo/examples`.
-11. Run the example: `python 00_make_dataset.py`.
+11. Edit the `config.py` file, replacing the paths with paths used on your own computer. Also, **please back this file up outside of `/letsgo/examples`** because future updates will overwrite your local settings.
+12. Run the example: `python 00_make_dataset.py`.
 
 ## Slightly slower start
 
