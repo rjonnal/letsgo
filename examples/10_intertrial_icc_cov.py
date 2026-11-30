@@ -37,6 +37,19 @@ except FileNotFoundError:
     df.to_csv(outfn,index=False)
 
 
+def get_icc(df,param,raters,targets='patient_code'):
+    try:
+        icc_results = pg.intraclass_corr(data=df,
+                                         targets=targets,
+                                         raters=raters,
+                                         ratings=param)
+        icc2 = icc_results[icc_results['Type']=='ICC(A,1)']
+        result = float(icc2['ICC'].iloc[0])
+    except Exception as e:
+        result = np.nan
+    return result
+
+    
 # get the columns of df that are numerical
 params = []
 for col in df.columns:
@@ -51,23 +64,24 @@ for col in df.columns:
     dtype = df[col].dtype
     if dtype in ['float64','int64']:
         params.append(col)
+
+def repair_param(param):
+    return '_'.join(param.replace('(','').replace(')','').replace(',','').replace("'","").replace('/','_per_').replace('^','').split())
+
         
 # get unique tasks, patient_codes, conditions, and sessions
 tasks = df['task'].unique()
 patient_codes = df['patient_code'].unique()
 conditions = df['condition'].unique()
 sessions = df['session'].unique()
+conditions = conditions[::-1]
 
 # add an abbreviation column
 df['patient_abbreviation'] = [k.replace('NeuroSleep','NS').replace('_','') for k in df['patient_code']]
 
-# make a folder for storing boxplots
-boxplot_folder = os.path.join(cfg.figure_folder,'icc_box_plots')
-os.makedirs(boxplot_folder,exist_ok=True)
-
 # make a folder for storing subset dataframes for sanity checking
-output_dataframe_folder = os.path.join(cfg.summary_folder,'dataframes_for_icc')
-os.makedirs(output_dataframe_folder,exist_ok=True)
+output_folder = os.path.join(cfg.output_folder,'icc_output')
+os.makedirs(output_folder,exist_ok=True)
 
 # iterate through all subject/session/condition/task combinations
 # to see which ones have a minimum of 2 trials
@@ -76,114 +90,168 @@ output_df_rows = []
 fig = plt.figure()
 ax = fig.subplots()
 
+output_df = []
+
+colors = pcfg.colors
+
 for task in tasks:
     for condition in conditions:
-        # first, let's filter df by patient_code and session and count
-        # count the number of trials and record this in df; this will
-        # allow us to filter by number of trials
-        
-        counter = {}
-        icc_df_all_trials = []
-        for patient_code in patient_codes:
-            for session in sessions:
-                # extract the portion of the dataframe containing this
-                # task, condition, session, and patient code
-                subdf = df[(df['task']==task) &
-                           (df['condition']==condition) &
-                           (df['session']==session) &
-                           (df['patient_code']==patient_code)].copy()
-                # because we're now dealing with just one combination
-                # of task, condition, session, and patient, we can determine
-                # the number of trials, and then add both n_trials and a
-                # trial index
-                n_trials = len(subdf)
-                counter[(patient_code,session)] = n_trials
-                subdf['trial'] = np.arange(n_trials)
-                subdf['n_trials'] = [n_trials]*n_trials
 
-                # add this subdf to the list; we'll later concatenate that
-                # list into a single dataframe
-                icc_df_all_trials.append(subdf)
+        tc_df = df[(df['task']==task)&(df['condition']==condition)]
 
-        icc_df_all_trials = pd.concat(icc_df_all_trials)
-        # remove any rows with fewer than 2 trials
-        icc_df_all_trials = icc_df_all_trials[icc_df_all_trials['n_trials']>=2]
-
-        # determine the minimum number of trials available for this task-condition
-        min_trials = np.min(icc_df_all_trials['n_trials'])
-
-        # remove any trials whose index is above min_trials
-        icc_df_all_trials = icc_df_all_trials[icc_df_all_trials['trial']<min_trials]
-
-        # now, create a separate dataframe where the params from multiple trials are
-        # averaged together, so that each session has a single value; this will allow
-        # us to test inter-session reliability
-        icc_df_trial_average = []
-        for patient_code in patient_codes:
-            for session in sessions:
-                temp = icc_df_all_trials[(icc_df_all_trials['session']==session) &
-                                         (icc_df_all_trials['patient_code']==patient_code)].copy()
-                out = {}
-                out['patient_code'] = patient_code
-                out['session'] = session
-                out['task'] = task
-                out['condition'] = condition
-                for param in params:
-                    out[param] = np.nanmean(temp[param])
-                icc_df_trial_average.append(out)
-
-        icc_df_trial_average = pd.DataFrame(icc_df_trial_average)
+        # for a given task-combination, let's iterate through the parameters;
+        # for each param, let's make a neat, manageable dataframe
         
         for param in params:
-            results_intertrial = []
-            try:
-                # see comment in https://github.com/raphaelvallat/pingouin/issues/485 suggesting
-                # that ICC2 (what we want for reliability testing) is called 'ICC(A,1)'
+            # reformat the parameter string
+            rparam = repair_param(param)
+            row = {'task':task, 'condition':condition, 'param':rparam}
+            
+            tcp_df = tc_df[['patient_abbreviation','patient_code','session',param]].copy()
+
+            # reset the index to consecutive numbering, and then remove
+            # any rows where param=nan
+            tcp_df = tcp_df.reset_index(drop=True)
+            tcp_df = tcp_df.dropna(subset=[param])
+
+            # for each patient and session combo, count and number the trials
+            # this will require rebuilding tcp_df
+            tcp_df_new = []
+            for patient_code in patient_codes:
                 for session in sessions:
-                    icc_results_intertrial = pg.intraclass_corr(data=icc_df_all_trials[icc_df_all_trials['session']==session],
-                                                                targets='patient_code',
-                                                                raters='trial',
-                                                                ratings=param)
-                    icc2_intertrial = icc_results_intertrial[icc_results_intertrial['Type']=='ICC(A,1)']
-                    result_intertrial = float(icc2_intertrial['ICC'].iloc[0])
-                    results_intertrial.append(result_intertrial)
+                    sub_df = tcp_df[(tcp_df['patient_code']==patient_code)&(tcp_df['session']==session)].copy()
+                    n_trials = len(sub_df)
+                    trial_index = np.arange(n_trials)
+                    sub_df['n_trials'] = np.ones(n_trials)*n_trials
+                    sub_df['trial_index'] = trial_index
+                    tcp_df_new.append(sub_df)
+            tcp_df = pd.concat(tcp_df_new)
             
-                icc_results_intersession = pg.intraclass_corr(data=icc_df_trial_average,
-                                                              targets='patient_code',
-                                                              raters='session',
-                                                              ratings=param)
-                icc2_intersession = icc_results_intersession[icc_results_intersession['Type']=='ICC(A,1)']
-                result_intersession = float(icc2_intersession['ICC'].iloc[0])
+            tcp_df_filename = os.path.join(output_folder,'%s_%s_%s.csv'%(task,condition,repair_param(param)))
+            tcp_df.to_csv(tcp_df_filename,index=False)
+
+            plot_filename = os.path.join(output_folder,'%s_%s_%s.png'%(task,condition,repair_param(param)))
+
             
-            except (ValueError,AssertionError) as e:
-                result_intertrial = e
-                result_intersession = e
-                print(e)
-                print(param)
-                #sys.exit()
+            # now let's do ICC and CoV for trials and sessions
+            # for intertrial ICC, let's compute this separately for each session, and record 3 different values
+            # we'll need to decide how to present this later; average them? not sure.
+            # remove any sessions that have 1 trial only
+            tcp_df = tcp_df[tcp_df['n_trials']>1]
+            it_iccs = []
+            for session in sessions:
+                sub_df = tcp_df[tcp_df['session']==session]
+                # remove any trials in excess of the minimum number
+                # for ICC, all groups must contain the same number
+                # of measurements
+                min_trials = np.min(sub_df['n_trials'])
+                sub_df = sub_df[sub_df['trial_index']<min_trials]
+
+                n_patients = len(sub_df['patient_code'].unique())
+                # make sure we have enough patients and trials
+                try:
+                    assert n_patients>=2 and min_trials>=2
+                except AssertionError as ae:
+                    print(ae,n_patients,min_trials)
+                    continue
+                icc = get_icc(sub_df,param=param,raters='trial_index')
+                cov = np.nanstd(sub_df[param])/np.nanmean(sub_df[param])
+                
+                it_iccs.append(icc)
+                row['n_patients_session_%02d'%session] = n_patients
+                row['n_trials_session_%02d'%session] = min_trials
+                row['icc_intertrial_session_%02d'%session] = icc
+                row['cov_intertrial_session_%02d'%session] = cov
+
+            if len(it_iccs):
+                row['icc_intertrial_max'] = np.nanmax(it_iccs)
+                row['icc_intertrial_min'] = np.nanmin(it_iccs)
+                row['icc_intertrial_mean'] = np.nanmean(it_iccs)
+                row['icc_intertrial_std'] = np.nanstd(it_iccs)
+            else:
+                row['icc_intertrial_max'] = np.nan
+                row['icc_intertrial_min'] = np.nan
+                row['icc_intertrial_mean'] = np.nan
+                row['icc_intertrial_std'] = np.nan
+                
+
+            # now do the intersession icc using the last trial from each session
+            sub_df = []
+            incomplete_patients = []
+
+            session_params = []
+            for session in sessions:
+                for patient_code in patient_codes:
+                    trial_indices = tcp_df[(tcp_df['session']==session)&(tcp_df['patient_code']==patient_code)]['trial_index']
+                    if len(trial_indices)==0:
+                        incomplete_patients.append(patient_code)
+                        continue
+                    #selected_trial = int(np.round(np.median(trial_indices)))
+                    selected_trial = int(np.max(trial_indices))
+                    rows = tcp_df[(tcp_df['session']==session)&(tcp_df['trial_index']==selected_trial)&(tcp_df['patient_code']==patient_code)]
+                    if len(rows)>1:
+                        sys.exit('too many matching rows')
+                    session_params.append(rows[param])
+                    sub_df.append(rows)
+
+            row['cov_intersession'] = np.nanstd(session_params)/np.nanmean(session_params)
+            if not len(sub_df):
+                row['icc_intersession'] = np.nan
+                output_df.append(row)
+                continue
+            else:
+                sub_df = pd.concat(sub_df)
+                for ip in incomplete_patients:
+                    sub_df = sub_df[sub_df['patient_code']!=ip]
+
+                icc = get_icc(sub_df,param=param,raters='session')
+            
+                row['icc_intersession'] = icc
+                output_df.append(row)
+
+            if np.isnan(row['icc_intersession']):
                 continue
 
-            patient_codes = icc_df_all_trials['patient_code'].unique()
-            sessions = icc_df_all_trials['session'].unique()
-            param_tag = '_'.join(param.replace('(','').replace(')','').replace(',','').replace("'","").replace('/','_per_').split())
+
             
+            # make a scatter plot
             ax.clear()
-            icc_df_all_trials.boxplot(column=param, by=['patient_abbreviation', 'session'], rot=90, ax=ax)
+            #fig.clear()
+            xindex = 0
+            xlabels = []
+            labeled_trials = []
+            
+            for patient_abbreviation in sorted(sub_df['patient_abbreviation'].unique()):
+                for session in sorted(sessions):
+                    sub_df = tcp_df[(tcp_df['patient_abbreviation']==patient_abbreviation)&
+                                    (tcp_df['session']==session)]
+                    param_vector = np.array(sub_df[param])
+                    for trial_index in range(len(sub_df)):
+                        if trial_index in labeled_trials:
+                            plt.plot(xindex,param_vector[trial_index],marker='s',color=colors[trial_index%(len(colors))],alpha=0.5)
+                        else:
+                            plt.plot(xindex,param_vector[trial_index],marker='s',color=colors[trial_index%(len(colors))],alpha=0.5,label='trial %d'%trial_index,linestyle='none')
+                            labeled_trials.append(trial_index)
+
+                    #x = [xindex]*len(sub_df)
+                    #plt.plot(x,sub_df[param],'ks',alpha=0.5)
+                    xlabels.append('%s/%d'%(patient_abbreviation,session))
+                    xindex = xindex + 1
+                xindex = xindex + 1
+                xlabels.append('')
+
+            ax.set_xticks(range(xindex))
+            ax.set_xticklabels(xlabels,rotation=90)
+            intertrial_icc_string = str(['%0.2f'%k for k in it_iccs])
+            ax.set_title('%s %s %s\nintertrial ICC %s\n intersession ICC %0.2f'%
+                      (task, condition, rparam, intertrial_icc_string, row['icc_intersession']))
+            ax.set_xlabel('subject/session')
+            ax.legend()
+            #fig.legend(loc='outside right upper')
             plt.tight_layout()
-            plt.suptitle('%s, %s, intertrial %s, intersession %0.2f'%(task, condition, ['%0.2f'%r for r in results_intertrial],
-                                                                      result_intersession))
-
-
-            boxplot_filename = os.path.join(boxplot_folder,'%s_%s_%s.png'%(task,condition,param_tag))
-            fig.savefig(boxplot_filename)
-
-            row = [task, condition, param_tag, min_trials,result_intersession] + results_intertrial
-            output_df_rows.append(row)
-
+            fig.savefig(plot_filename,dpi=300)
             plt.pause(0.01)
 
-            cols = ['task','condition','param','n_trials','icc_intersession']+['icc_intertrial_session_%02d'%s for s in sessions]
-            output_df = pd.DataFrame(output_df_rows,columns=cols)
-            output_df.to_csv(os.path.join(cfg.summary_folder,'icc_results.csv'),index=False)
 
-    
+output_df = pd.DataFrame(output_df)
+output_df.to_csv(os.path.join(output_folder,'icc_summary.csv'))
