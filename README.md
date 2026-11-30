@@ -25,13 +25,12 @@ Note: I use the word 'terminal' in the ordinary way for Linux and Mac users, but
 8. Download and unzip some example data.
 9. Open one of the scripts in `letsgo/examples` using your text editor, and edit it to point it to the example data.
 10. Navigate to the examples folder in the terminal, e.g. `cd c:\code\letsgo\examples` or `cd ~/code/letsgo/examples`.
-11. Run the example: `python 00_load_data.py`.
+11. Run the example: `python 00_make_dataset.py`.
 
 ## Slightly slower start
 
 1. Take the time to learn a few commands for the Anaconda prompt. [Here is a quick guide.](https://medium.com/@marsmans/learning-to-use-the-terminal-ccd1595250e5)
 2. Take a few-hour Python tutorial. [W3schools](https://www.w3schools.com/python/python_intro.asp) has a good introductory tutorial. [Codecademy](https://www.codecademy.com/catalog/language/python) has many more specialized tutorials, some of which are free.
-
 
 ## Ground rules
 
@@ -39,7 +38,9 @@ Note: I use the word 'terminal' in the ordinary way for Linux and Mac users, but
 
 2. We had to make an arbitrary choice between *merged* and *unmerged* data. We decided to work with *unmerged* data only, so we have to stick with that choice.
 
-3. For a given measurement/trial, we expect **all** of the following files:
+3. To generate a `Dataset` object, you need to supply the `measurement_inform` filename. The rest of the data, described below, can be loaded as needed by the `Dataset` object.
+
+4. For a given measurement/trial, the following files are accessible through the `Dataset.get_dataframe` function:
 
    ```
    ...distributional_aggregated.csv
@@ -94,16 +95,6 @@ Note: I use the word 'terminal' in the ordinary way for Linux and Mac users, but
    │   │   ├── 2026-07-09_13-16-22_trial_non_aggregated.csv
    ```
 
-## Reorganization of files
-
-Generally, we will try to leave the organization and names of files alone, but with the following exception. The filenames listed above, all resulting from a single trial, are identical regardless of the experimental protocol (i.e., fixation, saccade, etc.). As a first step, to clarify the relevance of the files and directions for downstream analysis, these will be reorganized according to protocol. The function `letsgo.organize_by_protocol` takes a folder as an argument, inspects the `...measurement_inform.csv` file to determine the name of the protocol, and then moves files into subfolders according to protocol.
-
-Below are illustrations of how the folders look before and after reorganization. In both cases, only the `...measurement_inform.csv` files are shown, for clarity. Remember that for each `...measurement_inform.csv` file, there are nine files total: `...distributional_aggregated.csv`, `...drift_non_aggregated.csv`, etc.
-
-[Before reorganizing.](./README_files/folder_structure_before_reorganizing.md)
-
-[After reorganizing.](./README_files/folder_structure_after_reorganizing.md)
-
 ## Schemas for CSV file types
 
 Below are the CSV schemas for each of the nine file types recorded with a single measurement:
@@ -120,16 +111,4 @@ Below are the CSV schemas for each of the nine file types recorded with a single
 
 ## Example scripts
 
-In `letsgo/examples` are scripts meant to illustrate the basic functionality of `letsgo` and general approaches for data analysis problems. When someone in the group wants to know how to do something, I'll illustrate by creating a new example script and adding it to the repo. At present the following scripts are available:
-
-**`letsgo/examples/00_load_data.py`**
-
-**`letsgo/examples/01_plotting_trajectories.py`**
-
-**`letsgo/examples/02_reorganize_files.py`**
-
-**`letsgo/examples/03_coefficient_of_variation.py`**
-
-**`letsgo/examples/04_coefficient_of_variation_multi_session.py`**
-
-**`letsgo/examples/05_ttest_and_histograms.py`**
+In `letsgo/examples` are scripts meant to illustrate the basic functionality of `letsgo` and general approaches for data analysis problems.

@@ -34,7 +34,10 @@ dataframe_keys = ['measurement_inform',
 da_params = list(dataset.get_dataframe('distributional_aggregated').columns)
 nd_params = list(dataset.get_dataframe('non_distributional_parameters').columns)
 
-all_params = da_params + nd_params
+print('da_params')
+for dap in da_params:
+    print(dap)
 
-for param in all_params:
-    print(param)
+print('nd_params')
+for ndp in nd_params:
+    print(ndp)
