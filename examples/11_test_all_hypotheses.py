@@ -37,18 +37,6 @@ except FileNotFoundError:
     df.to_csv(outfn,index=False)
 
 
-def get_icc(df,param,raters,targets='patient_code'):
-    try:
-        icc_results = pg.intraclass_corr(data=df,
-                                         targets=targets,
-                                         raters=raters,
-                                         ratings=param)
-        icc2 = icc_results[icc_results['Type']=='ICC(A,1)']
-        result = float(icc2['ICC'].iloc[0])
-    except Exception as e:
-        result = np.nan
-    return result
-
     
 # get the columns of df that are numerical
 params = []
@@ -75,9 +63,6 @@ patient_codes = df['patient_code'].unique()
 conditions = df['condition'].unique()
 sessions = df['session'].unique()
 conditions = conditions[::-1]
-
-# add an abbreviation column
-df['patient_abbreviation'] = [k.replace('NeuroSleep','NS').replace('_','') for k in df['patient_code']]
 
 # make a folder for storing subset dataframes for sanity checking
 output_folder = os.path.join(cfg.output_folder,'icc_output')

@@ -1,4 +1,4 @@
-data_root = '/home/rjonnal/Dropbox/Data/eye_tracking_data_working/'
-summary_folder = '/home/rjonnal/Dropbox/Data/eye_tracking_summary/'
-output_folder = '/home/rjonnal/Dropbox/Data/eye_tracking_output/'
-figure_folder = '/home/rjonnal/Dropbox/Data/eye_tracking_output/figures/'
+data_root = '/home/rjonnal/Dropbox/Data/tracking/NeuroSleep/data/'
+summary_folder = '/home/rjonnal/Dropbox/Data/tracking/NeuroSleep/summary/'
+output_folder = '/home/rjonnal/Dropbox/Data/tracking/NeuroSleep/output/'
+figure_folder = '/home/rjonnal/Dropbox/Data/tracking/NeuroSleep/figures/'
