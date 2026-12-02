@@ -6,7 +6,9 @@ import sys,os
 import pingouin as pg
 from matplotlib import pyplot as plt
 from letsgo import plot_configuration_manuscript as pcfg
+
 pcfg.setup()
+plt.rcParams['font.size'] = 8
 
 """This script gets all of the available parameters (aggregated dependent
 variables) from a set of recordings (everything located below cfg.data_root),
@@ -33,8 +35,7 @@ except FileNotFoundError:
     df = pd.DataFrame(rows)
 
     os.makedirs(cfg.summary_folder,exist_ok=True)
-
-    df.to_csv(outfn,index=False)
+    df.to_csv(summary_df_fn,index=False)
 
 
 def get_icc(df,param,raters,targets='patient_code'):
@@ -54,17 +55,14 @@ def get_icc(df,param,raters,targets='patient_code'):
 params = []
 for col in df.columns:
     # we're only going to include MEAN values from the distributional_aggregated parameters
-    if col.find('MEAN')==-1:
-        continue
-    # skip the session column:
-    if col in ['session']:
+    if (col.find('MEAN')==-1 and col.find('None')==-1):
         continue
 
     # check if the column's dtype is numeric, and use the param if it is:
     dtype = df[col].dtype
     if dtype in ['float64','int64']:
         params.append(col)
-
+        
 def repair_param(param):
     return '_'.join(param.replace('(','').replace(')','').replace(',','').replace("'","").replace('/','_per_').replace('^','').split())
 
@@ -87,7 +85,7 @@ os.makedirs(output_folder,exist_ok=True)
 # to see which ones have a minimum of 2 trials
 output_df_rows = []
 
-fig = plt.figure()
+fig = plt.figure(figsize=(3.5,3))
 ax = fig.subplots()
 
 output_df = []
@@ -139,6 +137,7 @@ for task in tasks:
             # remove any sessions that have 1 trial only
             tcp_df = tcp_df[tcp_df['n_trials']>1]
             it_iccs = []
+            it_covs = []
             for session in sessions:
                 sub_df = tcp_df[tcp_df['session']==session]
                 # remove any trials in excess of the minimum number
@@ -158,10 +157,12 @@ for task in tasks:
                 cov = np.nanstd(sub_df[param])/np.nanmean(sub_df[param])
                 
                 it_iccs.append(icc)
+                it_covs.append(cov)
                 row['n_patients_session_%02d'%session] = n_patients
                 row['n_trials_session_%02d'%session] = min_trials
                 row['icc_intertrial_session_%02d'%session] = icc
                 row['cov_intertrial_session_%02d'%session] = cov
+                
 
             if len(it_iccs):
                 row['icc_intertrial_max'] = np.nanmax(it_iccs)
@@ -173,7 +174,9 @@ for task in tasks:
                 row['icc_intertrial_min'] = np.nan
                 row['icc_intertrial_mean'] = np.nan
                 row['icc_intertrial_std'] = np.nan
-                
+
+
+            row['cov_intertrial_rms'] = np.sqrt(np.mean(np.array(it_covs)**2))
 
             # now do the intersession icc using the last trial from each session
             sub_df = []
@@ -226,11 +229,18 @@ for task in tasks:
                     sub_df = tcp_df[(tcp_df['patient_abbreviation']==patient_abbreviation)&
                                     (tcp_df['session']==session)]
                     param_vector = np.array(sub_df[param])
+                    
                     for trial_index in range(len(sub_df)):
-                        if trial_index in labeled_trials:
-                            plt.plot(xindex,param_vector[trial_index],marker='s',color=colors[trial_index%(len(colors))],alpha=0.5)
+                        if trial_index==len(sub_df)-1:
+                            color = 'k'
+                            alpha = 1.0
                         else:
-                            plt.plot(xindex,param_vector[trial_index],marker='s',color=colors[trial_index%(len(colors))],alpha=0.5,label='trial %d'%trial_index,linestyle='none')
+                            color = colors[trial_index%(len(colors))]
+                            alpha = 0.5
+                        if trial_index in labeled_trials:
+                            plt.plot(xindex,param_vector[trial_index],marker='s',color=color,alpha=alpha)
+                        else:
+                            plt.plot(xindex,param_vector[trial_index],marker='s',color=color,alpha=alpha,label='trial %d'%trial_index,linestyle='none')
                             labeled_trials.append(trial_index)
 
                     #x = [xindex]*len(sub_df)
@@ -246,12 +256,12 @@ for task in tasks:
             ax.set_title('%s %s %s\nintertrial ICC %s\n intersession ICC %0.2f'%
                       (task, condition, rparam, intertrial_icc_string, row['icc_intersession']))
             ax.set_xlabel('subject/session')
-            ax.legend()
+            #ax.legend()
             #fig.legend(loc='outside right upper')
             plt.tight_layout()
             fig.savefig(plot_filename,dpi=300)
-            plt.pause(0.01)
+            #plt.pause(0.01)
 
 
 output_df = pd.DataFrame(output_df)
-output_df.to_csv(os.path.join(output_folder,'icc_summary.csv'))
+output_df.to_csv(os.path.join(output_folder,'icc_summary.csv'),index=False)

@@ -65,7 +65,7 @@ sessions = df['session'].unique()
 conditions = conditions[::-1]
 
 # make a folder for storing subset dataframes for sanity checking
-output_folder = os.path.join(cfg.output_folder,'icc_output')
+output_folder = os.path.join(cfg.output_folder,'parameter_hypotheses')
 os.makedirs(output_folder,exist_ok=True)
 
 # iterate through all subject/session/condition/task combinations
