@@ -256,11 +256,13 @@ for task in tasks:
             ax.set_title('%s %s %s\nintertrial ICC %s\n intersession ICC %0.2f'%
                       (task, condition, rparam, intertrial_icc_string, row['icc_intersession']))
             ax.set_xlabel('subject/session')
+
+            ax.set_ylabel(rparam.replace('_',' ').replace('MEAN','').replace(' per ','/'))
             #ax.legend()
             #fig.legend(loc='outside right upper')
             plt.tight_layout()
             fig.savefig(plot_filename,dpi=300)
-            #plt.pause(0.01)
+            plt.pause(0.001)
 
 
 output_df = pd.DataFrame(output_df)
