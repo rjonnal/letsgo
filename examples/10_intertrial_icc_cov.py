@@ -8,20 +8,22 @@ from matplotlib import pyplot as plt
 from letsgo import plot_configuration_manuscript as pcfg
 
 pcfg.setup()
-plt.rcParams['font.size'] = 8
+plt.rcParams['font.size'] = 6
+markersize = 3
 
 """This script gets all of the available parameters (aggregated dependent
 variables) from a set of recordings (everything located below cfg.data_root),
 and stores them all in a single CSV file, if necessary, and then illustrates
 how to use pandas to calculate ICC and COV for trials within the same session."""
 
+os.makedirs(cfg.summary_folder,exist_ok=True)
 summary_df_fn = os.path.join(cfg.summary_folder,'summary.csv')
 
 try:
     df = pd.read_csv(summary_df_fn)
 except FileNotFoundError:
     datasets = lg.get_all_datasets(cfg.data_root)
-
+    datasets = [d for d in datasets if d.condition=='WR']
     rows = []
 
     # make a huge dataframe with dataset info (patient, task, session, trial, and all params)
@@ -34,7 +36,6 @@ except FileNotFoundError:
 
     df = pd.DataFrame(rows)
 
-    os.makedirs(cfg.summary_folder,exist_ok=True)
     df.to_csv(summary_df_fn,index=False)
 
 
@@ -94,6 +95,7 @@ colors = pcfg.colors
 
 for task in tasks:
     for condition in conditions:
+        print(task,condition)
 
         tc_df = df[(df['task']==task)&(df['condition']==condition)]
 
@@ -169,11 +171,13 @@ for task in tasks:
                 row['icc_intertrial_min'] = np.nanmin(it_iccs)
                 row['icc_intertrial_mean'] = np.nanmean(it_iccs)
                 row['icc_intertrial_std'] = np.nanstd(it_iccs)
+                row['icc_intertrial_median'] = np.nanmedian(it_iccs)
             else:
                 row['icc_intertrial_max'] = np.nan
                 row['icc_intertrial_min'] = np.nan
                 row['icc_intertrial_mean'] = np.nan
                 row['icc_intertrial_std'] = np.nan
+                row['icc_intertrial_median'] = np.nan
 
 
             row['cov_intertrial_rms'] = np.sqrt(np.mean(np.array(it_covs)**2))
@@ -238,9 +242,9 @@ for task in tasks:
                             color = colors[trial_index%(len(colors))]
                             alpha = 0.5
                         if trial_index in labeled_trials:
-                            plt.plot(xindex,param_vector[trial_index],marker='s',color=color,alpha=alpha)
+                            plt.plot(xindex,param_vector[trial_index],marker='s',color=color,alpha=alpha,markersize=markersize)
                         else:
-                            plt.plot(xindex,param_vector[trial_index],marker='s',color=color,alpha=alpha,label='trial %d'%trial_index,linestyle='none')
+                            plt.plot(xindex,param_vector[trial_index],marker='s',color=color,alpha=alpha,label='trial %d'%trial_index,linestyle='none',markersize=markersize)
                             labeled_trials.append(trial_index)
 
                     #x = [xindex]*len(sub_df)
@@ -262,7 +266,7 @@ for task in tasks:
             #fig.legend(loc='outside right upper')
             plt.tight_layout()
             fig.savefig(plot_filename,dpi=300)
-            plt.pause(0.001)
+            #plt.pause(0.001)
 
 
 output_df = pd.DataFrame(output_df)
